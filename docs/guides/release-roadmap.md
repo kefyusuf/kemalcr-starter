@@ -169,8 +169,7 @@ For each code behavior change: create a focused branch, write the regression/spe
 
 The next work packages, in order:
 
-1. **Duplicate values return 500** ([issue #15](https://github.com/kefyusuf/kemalcr-starter/issues/15)): found by the integration gate; return `409 Conflict` instead.
-2. **REL-04** ([issue #11](https://github.com/kefyusuf/kemalcr-starter/issues/11)): define and test recovery for idempotent requests interrupted between the business commit and the recorded response.
-3. The remaining parts of REL-02, REL-03, REL-05 and REL-06.
+1. **REL-04** ([issue #11](https://github.com/kefyusuf/kemalcr-starter/issues/11)): define and test recovery for idempotent requests interrupted between the business commit and the recorded response.
+2. The remaining parts of REL-02, REL-03, REL-05 and REL-06.
 
 Finish R2 before scaling to multiple publishers or claiming reliable end-to-end events, then start R3.

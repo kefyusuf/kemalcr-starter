@@ -52,6 +52,9 @@ module KemalcrStarter
             created
           end.not_nil!
           view(record)
+        rescue ex : ::PQ::PQError
+          raise ex unless Infrastructure::DB::UniqueViolation.on?(ex, "products_organization_id_sku_key")
+          raise Core::Errors::ConflictError.new("A product with this SKU already exists.")
         end
 
         def list_products(actor_id : String, organization_id : String, status : String? = nil,

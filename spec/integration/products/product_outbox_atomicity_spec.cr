@@ -108,7 +108,7 @@ describe "Product mutation and outbox atomicity" do
 
   it "does not leave an orphan event when the product insert violates its uniqueness constraint" do
     seed_atomic_product
-    expect_raises(::PQ::PQError, /products_organization_id_sku_key/) do
+    expect_raises(KemalcrStarter::Core::Errors::ConflictError) do
       atomic_product_service.create_product("usr_atomic", "org_atomic", "SKU-ATOMIC", "Duplicate", nil, 100, "USD")
     end
     TestDatabase.database.scalar("SELECT COUNT(*) FROM products").as(Int64).should eq 1

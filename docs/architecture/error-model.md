@@ -37,7 +37,7 @@ The API uses a single structured error envelope so clients can handle failures c
 
 - `401` for authentication failures
 - `403` for authorization failures
-- `409` for idempotency conflicts and refresh token reuse conflicts
+- `409` for idempotency conflicts, refresh token reuse and duplicate unique values
 - `429` for auth throttling rejections
 - `422` for validation failures
 - `500` for unhandled internal failures

@@ -66,7 +66,8 @@ module KemalcrStarter
           end.not_nil!
 
           serialize_organization(organization)
-        rescue ::DB::Error
+        rescue ex : ::PQ::PQError
+          raise ex unless Infrastructure::DB::UniqueViolation.on?(ex, "organizations_slug_key")
           raise Core::Errors::ConflictError.new("Organization slug already exists.")
         end
 
@@ -88,7 +89,8 @@ module KemalcrStarter
             updated
           end
           serialize_organization(organization.not_nil!)
-        rescue ::DB::Error
+        rescue ex : ::PQ::PQError
+          raise ex unless Infrastructure::DB::UniqueViolation.on?(ex, "organizations_slug_key")
           raise Core::Errors::ConflictError.new("Organization slug already exists.")
         end
 
@@ -171,7 +173,8 @@ module KemalcrStarter
             invitation
           end.not_nil!
           serialize_invitation(created)
-        rescue ::DB::Error
+        rescue ex : ::PQ::PQError
+          raise ex unless Infrastructure::DB::UniqueViolation.on?(ex, "organization_memberships_organization_id_user_id_key")
           raise Core::Errors::ConflictError.new("An invitation or membership already exists for this user.")
         end
 
