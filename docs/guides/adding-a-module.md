@@ -80,6 +80,7 @@ end
 - Unit/service spec with a seeded org + actor (`spec/products_spec.cr`)
 - Extend `TestDatabase.truncate_all!` with the new table(s)
 - Cover RBAC denial as well as the happy path
+- For each unique constraint, rescue `::PQ::PQError`, check it with `Infrastructure::DB::UniqueViolation.on?` and return 409; `::DB::Error` does not cover constraint failures
 
 ## Optional: fan-out
 

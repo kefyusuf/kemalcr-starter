@@ -12,7 +12,7 @@ Qualification of the combined R1-R2 change set for [issue #10](https://github.co
 | Application rollback to `v0.1.0` on the migrated schema | Pass: sign-in, API key read and product creation work |
 | Restore of a pre-upgrade `pg_dump`, then migration | Pass: restored rows were identical |
 | SIGTERM during event processing | Pass: exit code 0; nothing lost after restart |
-| Duplicate email, organization slug or product SKU | **Fail**: HTTP 500 instead of 409, tracked in [issue #15](https://github.com/kefyusuf/kemalcr-starter/issues/15) |
+| Duplicate email, organization slug or product SKU | **Fail**: HTTP 500 instead of 409 on `d29a880`; fixed afterwards in [issue #15](https://github.com/kefyusuf/kemalcr-starter/issues/15) |
 
 ## Upgrade from v0.1.0
 

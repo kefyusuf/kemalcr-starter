@@ -179,8 +179,8 @@ describe "Organization mutation and outbox atomicity" do
   it "does not emit orphan events for duplicate organization or invitation writes" do
     seed_atomic_invitation
     service = atomic_organization_service
-    expect_raises(::PQ::PQError) { service.create_for_actor("usr_owner", "atomic", "Duplicate") }
-    expect_raises(::PQ::PQError) { service.invite_user_for_actor("usr_owner", "org_atomic", "invitee@example.com", "member") }
+    expect_raises(KemalcrStarter::Core::Errors::ConflictError) { service.create_for_actor("usr_owner", "atomic", "Duplicate") }
+    expect_raises(KemalcrStarter::Core::Errors::ConflictError) { service.invite_user_for_actor("usr_owner", "org_atomic", "invitee@example.com", "member") }
     TestDatabase.database.scalar("SELECT COUNT(*) FROM organizations").as(Int64).should eq 1
     TestDatabase.database.scalar("SELECT COUNT(*) FROM organization_memberships").as(Int64).should eq 2
     organization_event_count.should eq 0

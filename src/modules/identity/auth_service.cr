@@ -36,11 +36,9 @@ module KemalcrStarter
             session_repository = Infrastructure::DB::UserSessionRepository.new(txn.connection)
             begin
               user = user_repository.create(id: user_id, email: normalized_email, name: name, password_digest: password_digest)
-            rescue ex : ::DB::Error
-              if ex.message.try(&.downcase).to_s.includes?("unique")
-                raise Core::Errors::ConflictError.new("A user with this email already exists.")
-              end
-              raise ex
+            rescue ex : ::PQ::PQError
+              raise ex unless Infrastructure::DB::UniqueViolation.on?(ex, "users_email_key")
+              raise Core::Errors::ConflictError.new("A user with this email already exists.")
             end
 
             now = Time.utc
