@@ -39,7 +39,7 @@ describe "System endpoints" do
 
     body = JSON.parse(response.body)
     body["service"].as_s.should eq "kemalcr_starter"
-    body["version"].as_s.should eq "0.1.0"
+    body["version"].as_s.should eq "0.2.0"
     body["build_time"].as_s.should eq "unknown"
     body["git_sha"].as_s.should eq "unknown"
     body["request_id"].as_s.should eq response.headers["X-Request-Id"]

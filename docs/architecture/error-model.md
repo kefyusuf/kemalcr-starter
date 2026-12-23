@@ -28,6 +28,7 @@ The API uses a single structured error envelope so clients can handle failures c
 
 - `AUTH_UNAUTHORIZED`
 - `AUTH_FORBIDDEN`
+- `NOT_FOUND`
 - `REQUEST_CONFLICT`
 - `RATE_LIMITED`
 - `VALIDATION_ERROR`
@@ -37,6 +38,7 @@ The API uses a single structured error envelope so clients can handle failures c
 
 - `401` for authentication failures
 - `403` for authorization failures
+- `404` for missing resources and unknown routes
 - `409` for idempotency conflicts, refresh token reuse and duplicate unique values
 - `429` for auth throttling rejections
 - `422` for validation failures

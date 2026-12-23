@@ -36,6 +36,8 @@ Recommended metadata values:
 - `APP_BUILD_TIME`
 - `APP_GIT_SHA`
 
+Platform operator routes stay disabled until you set `OPERATOR_TOKEN`. See [operator access](operator-access.md).
+
 Optional throttling controls:
 
 - `AUTH_LOGIN_THROTTLE_LIMIT`
