@@ -9,8 +9,10 @@ require "./core/idempotency/service"
 require "./core/logging/request_log_context"
 require "./core/logging/access_log_handler"
 require "./core/security/security_headers_handler"
+require "./core/security/operator_access"
 require "./core/security/cors_handler"
 require "./core/tenancy/authentication_handler"
+require "./infrastructure/http/webhook_destination"
 require "./core/events/events"
 require "./core/modules/module_registry"
 require "./core/events/handlers/organization_audit_handler"
@@ -32,6 +34,7 @@ require "./infrastructure/db/organization_repository"
 require "./infrastructure/db/user_repository"
 require "./infrastructure/db/user_session_repository"
 require "./infrastructure/db/outbox_event_repository"
+require "./infrastructure/db/processed_event_repository"
 require "./infrastructure/db/audit_log_repository"
 require "./infrastructure/outbox/publisher_stats"
 require "./infrastructure/outbox/redis_notifier"
@@ -71,7 +74,6 @@ require "./modules/api_keys/api_key_routes"
 require "./modules/organizations/events"
 require "./modules/organizations/organization_service"
 require "./modules/organizations/organization_routes"
-require "./infrastructure/db/processed_event_repository"
 
 module KemalcrStarter
   VERSION = "0.1.0"
@@ -226,7 +228,9 @@ module KemalcrStarter
       @@api_key_service ||= Modules::ApiKeys::ApiKeyService.new(
         settings,
         Infrastructure::DB::ConnectionManager.client(settings.database_url),
-        nil,
+        Infrastructure::DB::OutboxEventRepository.new(
+          Infrastructure::DB::ConnectionManager.client(settings.database_url)
+        ),
         rbac_service
       )
     end
@@ -386,6 +390,7 @@ module KemalcrStarter
       end
 
       get "/events/metrics" do |env|
+        Core::Security::OperatorAccess.authorize!(env, settings.operator_token)
         stats = outbox_publisher.stats
         env.status(200).json(
           {
@@ -400,6 +405,7 @@ module KemalcrStarter
       end
 
       get "/events/dead-letter" do |env|
+        Core::Security::OperatorAccess.authorize!(env, settings.operator_token)
         repo = Infrastructure::DB::OutboxEventRepository.new(
           Infrastructure::DB::ConnectionManager.client(settings.database_url)
         )
@@ -419,6 +425,7 @@ module KemalcrStarter
       end
 
       post "/events/dead-letter/:id/requeue" do |env|
+        Core::Security::OperatorAccess.authorize!(env, settings.operator_token)
         repo = Infrastructure::DB::OutboxEventRepository.new(
           Infrastructure::DB::ConnectionManager.client(settings.database_url)
         )
@@ -431,8 +438,7 @@ module KemalcrStarter
       end
 
       get "/rbac/permissions" do |env|
-        actor_id = request_context(env).actor_id
-        raise Core::Errors::UnauthorizedError.new unless actor_id
+        Core::Security::OperatorAccess.authorize!(env, settings.operator_token)
 
         perms = Core::Rbac::Permission.values.map do |p|
           {name: p.to_s, roles: rbac_service.roles_for_permission(p)}
@@ -441,8 +447,7 @@ module KemalcrStarter
       end
 
       get "/rbac/roles" do |env|
-        actor_id = request_context(env).actor_id
-        raise Core::Errors::UnauthorizedError.new unless actor_id
+        Core::Security::OperatorAccess.authorize!(env, settings.operator_token)
 
         repo = Infrastructure::DB::RbacRepository.new(
           Infrastructure::DB::ConnectionManager.client(settings.database_url)
@@ -454,16 +459,14 @@ module KemalcrStarter
       end
 
       post "/rbac/roles/seed" do |env|
-        actor_id = request_context(env).actor_id
-        raise Core::Errors::UnauthorizedError.new unless actor_id
+        Core::Security::OperatorAccess.authorize!(env, settings.operator_token)
 
         rbac_service.seed_default_roles!
         env.status(200).json({status: "seeded", request_id: request_context(env).request_id})
       end
 
       delete "/rbac/roles/:role/permissions/:permission" do |env|
-        actor_id = request_context(env).actor_id
-        raise Core::Errors::UnauthorizedError.new unless actor_id
+        Core::Security::OperatorAccess.authorize!(env, settings.operator_token)
 
         role_name = env.params.url["role"]
         perm_name = env.params.url["permission"]

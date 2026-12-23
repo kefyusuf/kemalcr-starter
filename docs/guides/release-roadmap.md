@@ -1,6 +1,6 @@
 # Open-source starter release roadmap
 
-Updated: 2026-10-02. Assessment baseline: `2677f78`.
+Updated: 2026-12-23. Original assessment baseline: `2677f78` (2026-10-02). Current status reflects `fc1bb9f`.
 
 ## Purpose and intended users
 
@@ -10,9 +10,29 @@ Keep Crystal, Kemal, PostgreSQL 16, Redis 7 and the modular monolith. The shared
 
 Products is a CRUD module example, and billing is an optional adapter integration. A full commerce product would need orders, inventory, payment/refund state and fulfillment. A CMS would need publishing, revisions and media. Those workflows belong to consumer domain modules. Enterprise SSO/SCIM, custom roles and sophisticated metered billing are optional extensions driven by adopters' needs.
 
+## Current status
+
+Status terms: **integrated** means merged to `master` with passing regression specs in CI; **partial** means some of the requirement is integrated; **open** means not started or not demonstrated. Nothing below is **released**: the only published version is `v0.1.0`, which predates this work.
+
+| Requirement | Status | Evidence | Remaining |
+|---|---|---|---|
+| SEC-01 tenant-owned delivery | Integrated | [#2](https://github.com/kefyusuf/kemalcr-starter/pull/2), [webhook isolation](../architecture/webhooks.md) | None in the starter; events stored before migration 015 stay unscoped |
+| SEC-02 operator boundary | Integrated | [#3](https://github.com/kefyusuf/kemalcr-starter/pull/3), [operator access](operator-access.md) | Private ingress is the deployer's responsibility (OPS-01) |
+| SEC-03 webhook destinations | Integrated | [#4](https://github.com/kefyusuf/kemalcr-starter/pull/4), [webhook egress](webhook-egress.md) | Network-level egress control is the deployer's responsibility (OPS-01) |
+| REL-01 transactional events | Integrated | [#5](https://github.com/kefyusuf/kemalcr-starter/pull/5), [#6](https://github.com/kefyusuf/kemalcr-starter/pull/6), [#7](https://github.com/kefyusuf/kemalcr-starter/pull/7) | Session refresh and organization switching emit no event. Billing webhooks only record an event; provider deduplication is in R6 |
+| REL-02 atomic claims | Partial | [#8](https://github.com/kefyusuf/kemalcr-starter/pull/8), [claims and recovery](outbox-claims-and-recovery.md) | No lease renewal: a slow handler or batch can outlive the 30-second lease and be redelivered |
+| REL-03 replay-safe consumers | Partial | [#9](https://github.com/kefyusuf/kemalcr-starter/pull/9), [#13](https://github.com/kefyusuf/kemalcr-starter/pull/13), [consumer replay](consumer-replay.md) | Audit effects only; the invitation email log and webhook HTTP calls can repeat |
+| REL-04 crash-safe idempotency | Open | None | Tracked in [issue #11](https://github.com/kefyusuf/kemalcr-starter/issues/11) |
+| REL-05 shutdown | Open | None | No signal handling or in-flight drain |
+| REL-06 correlation and attribution | Partial | [#2](https://github.com/kefyusuf/kemalcr-starter/pull/2) | Tenant attribution is persisted; producers do not pass a request correlation ID yet |
+
+R3, R4 and R5 have not started as work packages. The combined R1-R2 change set still has to pass the integration gate in [issue #10](https://github.com/kefyusuf/kemalcr-starter/issues/10) before the next starter release.
+
+On 2026-12-23 the CI spec list passed on the source tree of `fc1bb9f`: **245 examples, 0 failures** ([CI run](https://github.com/kefyusuf/kemalcr-starter/actions/runs/51387266595)). CI does not run every spec: 11 spec files, including billing, RBAC and crypto, are outside its list (DEL-01). Running the whole suite in one process currently hits the login throttle and returns unexpected HTTP 429 responses.
+
 ## Evidence and research basis
 
-On 2026-10-02 the complete existing suite passed in an isolated Docker environment: **172 examples, 0 failures, 0 errors, 0 pending**. Fresh-database migrations, Crystal format checks and OpenAPI YAML parsing passed. A background logging `Channel::ClosedError` was also observed and needs investigation. These results establish a baseline; they do not prove security coverage, OpenAPI conformance, recovery capability or production performance.
+At the original baseline, on 2026-10-02, the complete existing suite passed in an isolated Docker environment: **172 examples, 0 failures, 0 errors, 0 pending**. Fresh-database migrations, Crystal format checks and OpenAPI YAML parsing passed. A background logging `Channel::ClosedError` was also observed and needs investigation. These results establish a baseline; they do not prove security coverage, OpenAPI conformance, recovery capability or production performance.
 
 This roadmap is informed by primary sources:
 
@@ -32,11 +52,11 @@ The priorities below are project-specific engineering judgments based on those s
 | Area | Existing building blocks | Work required for the release baseline |
 |---|---|---|
 | Identity | Registration, JWT sessions, refresh rotation, logout and reset | Shared production password policy, recovery/email reliability, verified enrollment and abuse controls |
-| Tenancy and RBAC | Organization context, memberships and service guards | Async tenant boundaries, distinct operator privileges and consistent role-policy semantics |
+| Tenancy and RBAC | Organization context, memberships, service guards, tenant-owned events and a separate operator credential | Consistent role-policy semantics |
 | API keys | Hashing, expiry checks, revocation and organization reads | Documented machine permissions, key lifecycle and quotas |
-| Events | Outbox tables, publisher, retries and dead letters | Transactional producers, atomic claims, replay-safe consumers and tested shutdown |
+| Events | Transactional producers, atomic claims, retries, dead letters and replay-safe audit writes | Lease renewal or a documented bound, replay safety for other effects, request correlation and tested shutdown |
 | Idempotency | Redis locks and durable response records | Crash/lease recovery, atomic outcome recording and retention |
-| Webhooks | HMAC, timeouts and a delivery ledger | Tenant isolation, production egress policy, replay guidance and delivery-failure isolation |
+| Webhooks | HMAC, timeouts, a delivery ledger, tenant isolation and destination checks | Replay guidance for receivers and delivery-failure isolation |
 | Billing | Checkout adapter and signature verification | Provider mappings, deduplication, idempotency, reconciliation and entitlement state before paid use |
 | Contracts and CI | OpenAPI, request/repository/integration specs and image smoke | Full-suite discovery, semantic contract validation and migrated-runtime readiness smoke |
 | Deployment | Image, migration CLI, health/version and basic logs | Least privilege, safe migration workflow, restore/rollback drills and actionable operational signals |
@@ -56,7 +76,7 @@ The priorities below are project-specific engineering judgments based on those s
 | R5: open-source release and adoption | P1 | R4 | Publish a documented, supported artifact and validate the clean-user journey |
 | R6: adopter-driven extensions | P2 / conditional | Relevant earlier gates | Complete selected billing/domain/enterprise features based on real demand |
 
-These phases are planned. Passing the existing suite does not complete R1-R5. No calendar estimate is committed before the detailed implementation plans and environment choices exist.
+See [current status](#current-status) for progress. Passing the existing suite does not complete R1-R5. No calendar estimate is committed before the detailed implementation plans and environment choices exist.
 
 ## Phase requirements and acceptance gates
 
@@ -70,6 +90,8 @@ Exit: the active roadmap is reviewable, old completion claims are not treated as
 
 ### R1 — Tenant and operator boundaries
 
+Status: integrated, not released.
+
 - **SEC-01:** Carry explicit tenant ownership through event production, persistence, retries and webhook selection. Unknown/global ownership must fail closed for tenant delivery; explicitly authorized mappings are the exception.
 - **SEC-02:** Separate organization administration from platform operations. Define privileged access for global event/RBAC management, including private ingress and strong operator authentication.
 - **SEC-03:** Protect configurable webhook destinations against private/link-local/metadata destinations, IPv4/IPv6 variants, DNS changes and redirect bypasses. Require production HTTPS and network egress controls; allow local test receivers only through an explicit test policy.
@@ -77,6 +99,8 @@ Exit: the active roadmap is reviewable, old completion claims are not treated as
 Exit: two-organization tests prove that one tenant's events cannot reach another tenant's endpoint, including wildcard/retry paths; anonymous and ordinary-user negative authorization tests pass; outbound destination defenses have regression coverage.
 
 ### R2 — State and event reliability
+
+Status: in progress. REL-01 is integrated; REL-02, REL-03 and REL-06 are partial; REL-04 and REL-05 are open.
 
 - **REL-01:** Put every promised domain event and its business mutation in the same PostgreSQL transaction; verify all service wiring, including API-key events.
 - **REL-02:** Claim pending events atomically. Define lease/reclaim behavior for concurrency, slow receivers and process failure before supporting multiple publishers.
@@ -143,4 +167,10 @@ Possible discussion targets, **not measurements or promised SLAs**: 99.9% succes
 
 For each code behavior change: create a focused branch, write the regression/spec, observe the intended failure (**red**), implement the smallest fix (**green**), refactor while green, run the full suite and relevant release checks, commit, then open a PR with the failure/pass evidence. Merge and deployment are separate decisions. Documentation changes use content/link/diff verification rather than artificial implementation-mirroring tests.
 
-Start with **R1**: tenant ownership of events, two-organization webhook regression, scoped delivery, and operator-boundary tests. Keep outbound destination protection as the next focused R1 change. Resolve R1 before introducing new public capabilities; R2 follows before scaling publishers or claiming reliable end-to-end events.
+The next work packages, in order:
+
+1. **Integration gate** ([issue #10](https://github.com/kefyusuf/kemalcr-starter/issues/10)): run the full spec suite on the combined tree, verify a fresh migration and an upgrade from `v0.1.0`, and qualify the runtime image. Its shutdown criterion covers REL-05.
+2. **REL-04** ([issue #11](https://github.com/kefyusuf/kemalcr-starter/issues/11)): define and test recovery for idempotent requests interrupted between the business commit and the recorded response.
+3. The remaining parts of REL-02, REL-03 and REL-06.
+
+Finish R2 before scaling to multiple publishers or claiming reliable end-to-end events, then start R3.
