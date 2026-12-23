@@ -45,30 +45,18 @@ The test script applies migrations before running specs.
 Build the release image locally with:
 
 ```sh
-docker build -f docker/app/Dockerfile --target runtime -t kemalcr-runtime .
+docker build -f docker/app/Dockerfile --target runtime -t kemalcr-runtime \
+  --build-arg APP_BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+  --build-arg APP_GIT_SHA="$(git rev-parse HEAD)" .
 ```
 
-Then run the dependency services and smoke test the runtime image:
+Then smoke test it:
 
 ```sh
-docker compose up -d postgres redis
-docker run --rm \
-  --network kemalcr_default \
-  -p 3001:3000 \
-  -e HOST=0.0.0.0 \
-  -e PORT=3000 \
-  -e DATABASE_URL=postgres://postgres:postgres@postgres:5432/kemalcr_development \
-  -e REDIS_URL=redis://redis:6379/0 \
-  -e JWT_SECRET=change-me-in-real-environments \
-  -e PASSWORD_PEPPER=change-me-in-real-environments \
-  kemalcr-runtime
+scripts/smoke-release kemalcr-runtime
 ```
 
-Verify the runtime container with:
-
-```sh
-curl http://localhost:3001/health
-```
+The script starts PostgreSQL and Redis, migrates a temporary `kemalcr_smoke` database, checks readiness, registers a user, creates an organization, waits for its audit event and stops the container with SIGTERM. It removes its container and database afterwards. CI runs the same script.
 
 ## Environment Variables
 
