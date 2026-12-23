@@ -12,12 +12,12 @@ This protects audit writes made by organization, membership, API-key and user ha
 
 ## Upgrade and rollback
 
-Apply migration `016_scope_processed_events_to_consumer` before running the application. It preserves existing marker rows and changes the primary key from event ID to event ID plus handler name. Migration 015 belongs to the independent tenant-ownership PR and must be integrated separately. Stop old consumers during rollout; old marker semantics and unconditional audit insertion can bypass the new workflow.
+Apply migration `016_scope_processed_events_to_consumer` before running the application. It preserves existing marker rows and changes the primary key from event ID to event ID plus handler name. It follows migration 015 (event organization ownership); the two are independent. Stop old consumers during rollout; old marker semantics and unconditional audit insertion can bypass the new workflow.
 
 Down migration preserves data and fails transactionally if multiple consumers have completed the same event, because the old event-only primary key cannot represent those rows. It does not silently delete markers. Prefer retaining the additive schema during application rollback; rollback to old consumer code restores its unsafe behavior. Do not delete markers merely to enable replay. Marker retention must cover the application's replay horizon, including retention of audit rows.
 
 ## Limits
 
-The guarantee applies to effects in one PostgreSQL transaction using the original event identity. HTTP delivery and email cannot be rolled back by this mechanism; webhook receivers must deduplicate `X-Webhook-Event-Id`. Dead-letter requeue currently assigns a new event ID, so it is treated as a new event and can create another audit row. Requeue identity and external-effect deduplication remain separate work.
+The guarantee applies to effects in one PostgreSQL transaction using the original event identity. HTTP delivery and email cannot be rolled back by this mechanism; webhook receivers must deduplicate `X-Webhook-Event-Id`. Dead-letter requeue keeps the original event ID, so consumers that already completed the event skip it and no second audit row is created. External-effect deduplication remains separate work.
 
-No exactly-once claim is made for the full delivery pipeline. Integrate the producer, ownership and publisher PRs and run their combined suite before promotion.
+No exactly-once claim is made for the full delivery pipeline.

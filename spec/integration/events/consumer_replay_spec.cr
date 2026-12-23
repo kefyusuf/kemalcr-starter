@@ -88,6 +88,22 @@ describe "Durable consumer replay protection" do
     outbox.find(event.event_id).not_nil!.attempts.should eq 2
   end
 
+  it "does not duplicate an audit effect when a dead-lettered event is requeued" do
+    event = KemalcrStarter::Modules::Organizations::OrganizationUpdated.new("org_replay")
+    registry = KemalcrStarter::Core::Events::HandlerRegistry.new
+    registry.register(event.event_type, KemalcrStarter::Core::Events::OrganizationAuditHandler.new(replay_audit_repository))
+    registry.register(event.event_type, ReplayFailingHandler.new)
+    outbox = KemalcrStarter::Infrastructure::DB::OutboxEventRepository.new(TestDatabase.database)
+    outbox.create(event)
+    publisher = KemalcrStarter::Infrastructure::Outbox::OutboxPublisher.new(outbox, registry, max_retries: 0)
+    publisher.process_now!.should eq 1
+    dead_letter = outbox.list_dead_letters.first
+    outbox.requeue_dead_letter(dead_letter.id).should be_true
+    publisher.process_now!.should eq 1
+    replay_audit_count.should eq 1
+    replay_marker_count.should eq 1
+  end
+
   it "rolls back completion when the audit write fails and permits retry" do
     event = KemalcrStarter::Modules::Organizations::OrganizationUpdated.new("org_replay")
     handler = KemalcrStarter::Core::Events::OrganizationAuditHandler.new(replay_audit_repository)
