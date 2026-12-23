@@ -522,7 +522,8 @@ module KemalcrStarter
       configure
       register_event_handlers
       draw_routes
-      outbox_publisher.start
+      # Specs run in an at_exit hook, after the log dispatcher is closed, and drive the publisher themselves.
+      outbox_publisher.start unless settings.environment == "test"
     end
   end
 end

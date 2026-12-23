@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Qualify a runtime image against a freshly migrated database.
+# Usage: ./scripts/smoke-release IMAGE [EXPECTED_GIT_SHA]
+set -euo pipefail
+
+IMAGE="${1:?usage: smoke-release IMAGE [EXPECTED_GIT_SHA]}"
+EXPECTED_SHA="${2:-}"
+PROJECT="${COMPOSE_PROJECT_NAME:-kemalcr}"
+export COMPOSE_PROJECT_NAME="$PROJECT"
+NAME="$PROJECT-runtime-smoke"
+DB=kemalcr_smoke
+
+fail() { echo "FAIL: $1" >&2; docker logs "$NAME" >&2 2>/dev/null || true; exit 1; }
+sql() { docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -Atc "$2" -d "$1"; }
+field() { sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p"; }
+cleanup() {
+  docker rm -f "$NAME" >/dev/null 2>&1 || true
+  sql postgres "DROP DATABASE IF EXISTS $DB WITH (FORCE)" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+docker compose up -d --wait postgres redis
+sql postgres "DROP DATABASE IF EXISTS $DB WITH (FORCE)" >/dev/null
+sql postgres "CREATE DATABASE $DB" >/dev/null
+
+OPTIONS=(
+  --network "${PROJECT}_default"
+  -e HOST=0.0.0.0 -e PORT=3000 -e KEMAL_ENV=production
+  -e "DATABASE_URL=postgres://postgres:postgres@postgres:5432/$DB"
+  -e REDIS_URL=redis://redis:6379/2
+  -e JWT_SECRET=smoke-only -e PASSWORD_PEPPER=smoke-only
+)
+
+echo "==> Migrate"
+docker run --rm "${OPTIONS[@]}" "$IMAGE" ./migrate up
+
+echo "==> Start"
+docker run -d --name "$NAME" -p 127.0.0.1::3000 "${OPTIONS[@]}" "$IMAGE" >/dev/null
+BASE="http://$(docker port "$NAME" 3000/tcp | head -n 1)"
+for _ in $(seq 30); do
+  READY=$(curl -fsS "$BASE/ready" 2>/dev/null || true)
+  [[ "$READY" == *'"status":"ready"'* ]] && break
+  sleep 1
+done
+[[ "$READY" == *'"status":"ready"'* ]] || fail "not ready: $READY"
+
+echo "==> Version"
+VERSION=$(curl -fsS "$BASE/version")
+for key in version build_time git_sha; do
+  VALUE=$(field "$key" <<<"$VERSION")
+  [ -n "$VALUE" ] && [ "$VALUE" != unknown ] || fail "missing $key: $VERSION"
+done
+[ -z "$EXPECTED_SHA" ] || [[ "$VERSION" == *"\"git_sha\":\"$EXPECTED_SHA\""* ]] || fail "unexpected version: $VERSION"
+
+echo "==> Authenticated journey"
+TOKEN=$(curl -fsS "$BASE/v1/auth/register" -H 'Content-Type: application/json' \
+  -d '{"name":"Smoke","email":"smoke@example.com","password":"Passw0rd!"}' | field access_token)
+[ -n "$TOKEN" ] || fail "registration returned no token"
+curl -fsS "$BASE/v1/organizations" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"name":"Smoke Org","slug":"smoke-org"}' >/dev/null || fail "organization creation failed"
+
+echo "==> Event processing"
+for _ in $(seq 20); do
+  AUDITED=$(sql "$DB" "SELECT COUNT(*) FROM audit_logs WHERE action = 'organization.created'")
+  [ "$AUDITED" = 1 ] && break
+  sleep 1
+done
+[ "$AUDITED" = 1 ] || fail "organization.created was not processed"
+
+echo "==> Graceful stop"
+docker stop -t 10 "$NAME" >/dev/null
+EXIT_CODE=$(docker inspect -f '{{.State.ExitCode}}' "$NAME")
+[ "$EXIT_CODE" = 0 ] || fail "exit code $EXIT_CODE after SIGTERM"
+echo "PASS"
