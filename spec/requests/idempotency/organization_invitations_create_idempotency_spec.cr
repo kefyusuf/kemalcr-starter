@@ -45,7 +45,7 @@ end
 
 private def invitation_idempotency_fingerprint(actor_id : String, request_body : String) : String
   normalized_body = JSON.parse(request_body).to_json
-  Digest::SHA256.hexdigest(["POST", "/v1/organizations/:organization_id/invitations", actor_id, normalized_body].join(":"))
+  Digest::SHA256.hexdigest(["POST", "/v1/organizations/:organization_id/invitations", actor_id, "org_list_001", normalized_body].join(":"))
 end
 
 describe "Organization invitation create idempotency" do

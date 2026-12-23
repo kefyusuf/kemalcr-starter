@@ -44,9 +44,10 @@ module KemalcrStarter
               "POST",
               "/v1/organizations/:organization_id/api-keys",
               actor_id,
-              raw_body
-            ) do
-              api_key = KemalcrStarter::App.api_key_service.create_for_actor(actor_id, organization_id, request.name)
+              raw_body,
+              organization_id
+            ) do |connection|
+              api_key = KemalcrStarter::App.api_key_service.create_for_actor(actor_id, organization_id, request.name, connection)
               Core::Idempotency::Response.new(status_code: 201, body: api_key.to_json)
             end
 

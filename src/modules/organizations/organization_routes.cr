@@ -58,8 +58,8 @@ module KemalcrStarter
               "/v1/organizations",
               actor_id,
               raw_body
-            ) do
-              organization = KemalcrStarter::App.organization_service.create_for_actor(actor_id, request.slug, request.name)
+            ) do |connection|
+              organization = KemalcrStarter::App.organization_service.create_for_actor(actor_id, request.slug, request.name, connection)
               Core::Idempotency::Response.new(status_code: 201, body: organization.to_json)
             end
 
@@ -140,13 +140,15 @@ module KemalcrStarter
               "POST",
               "/v1/organizations/:organization_id/invitations",
               actor_id,
-              raw_body
-            ) do
+              raw_body,
+              organization_id
+            ) do |connection|
               invitation = KemalcrStarter::App.organization_service.invite_user_for_actor(
                 actor_id,
                 organization_id,
                 request.email,
-                request.role
+                request.role,
+                connection
               )
 
               Core::Idempotency::Response.new(status_code: 201, body: invitation.to_json)

@@ -96,7 +96,7 @@ module KemalcrStarter
           issued_tokens.to_response
         end
 
-        def refresh(refresh_token : String, user_agent : String?, ip_address : String?) : Infrastructure::Jwt::TokenPairResponse
+        def refresh(refresh_token : String, user_agent : String?, ip_address : String?, connection : ::DB::Connection? = nil) : Infrastructure::Jwt::TokenPairResponse
           claims = @token_provider.decode_refresh_token(refresh_token)
           session = @session_repository.find(claims.session_id)
           now = Time.utc
@@ -128,9 +128,8 @@ module KemalcrStarter
           issued_tokens = @token_provider.issue_token_pair(user.not_nil!.id, new_session_id, session.not_nil!.session_family_id, active_organization_id, now: now)
           refresh_token_hash = @token_fingerprint.digest(issued_tokens.refresh_token)
 
-          @database.transaction do |txn|
-            connection = txn.connection
-            session_repository = Infrastructure::DB::UserSessionRepository.new(connection)
+          Infrastructure::DB::UnitOfWork.run(@database, connection) do |conn|
+            session_repository = Infrastructure::DB::UserSessionRepository.new(conn)
 
             session_repository.revoke(session.not_nil!.id, now)
             session_repository.create(

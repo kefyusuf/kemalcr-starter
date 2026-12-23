@@ -24,6 +24,6 @@ An outbox failure now fails the operation and preserves the previous security st
 
 This change covers existing event producers. Refresh and organization switching retain their existing transactions without new events. Password-reset request email delivery remains synchronous and outside this guarantee. Concurrent token consumption/session rotation/revocation and permission changes need separate policies; precondition reads are not locked by this change. Password-reset user-status behavior and optional RBAC requirements are unchanged.
 
-Atomic persistence does not guarantee exactly-once delivery. Publisher claims, replay handling and crash-safe idempotency remain separate work. Other producer PRs must be integrated and verified together before promotion.
+Atomic persistence does not guarantee exactly-once delivery. Publisher claims, replay handling and [idempotent requests](../architecture/idempotency.md) are documented separately. Other producer PRs must be integrated and verified together before promotion.
 
 Integration tests reject real PostgreSQL inserts and check domain rollback, session/key usability, credential confidentiality, reset token reuse, default repositories and App API-key wiring. Existing request, rotation, reset and idempotency suites validate the retained contracts.
