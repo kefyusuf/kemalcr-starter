@@ -6,7 +6,11 @@ module KemalcrStarter
           call_next(env)
         rescue ex : ApiError
           write_error(env, ex.status_code, ex.code, ex.message || ex.code, ex.details)
+        rescue Kemal::Exceptions::RouteNotFound
+          write_error(env, 404, "NOT_FOUND", "Resource not found.")
         rescue ex
+          return write_error(env, 422, "VALIDATION_ERROR", "Request contains invalid text.") if invalid_text?(ex)
+
           log_context = Logging::RequestLogContext.from_env(env)
 
           Log.error do
@@ -14,6 +18,11 @@ module KemalcrStarter
           end
 
           write_error(env, 500, "INTERNAL_SERVER_ERROR", "An internal server error occurred.")
+        end
+
+        # PostgreSQL text cannot hold NUL characters or invalid UTF-8.
+        private def invalid_text?(error : Exception) : Bool
+          error.is_a?(::PQ::PQError) && error.field_message(:code) == "22021"
         end
 
         private def write_error(env : HTTP::Server::Context, status_code : Int32, code : String, message : String, details : Hash(String, String) = Hash(String, String).new) : Nil

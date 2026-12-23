@@ -35,6 +35,7 @@ module KemalcrStarter
 
         def get_for_request(actor_id : String?, authenticated_organization_id : String?, organization_id : String)
           return get_for_actor(actor_id.not_nil!, organization_id) if actor_id
+          raise Core::Errors::UnauthorizedError.new unless authenticated_organization_id
 
           if authenticated_organization_id == organization_id
             organization = @organization_repository.find_active(organization_id)
@@ -112,6 +113,7 @@ module KemalcrStarter
 
         def list_memberships_for_request(actor_id : String?, authenticated_organization_id : String?, organization_id : String, limit : Int32 = 1000, offset : Int32 = 0)
           return list_memberships_for_actor(actor_id.not_nil!, organization_id, limit: limit, offset: offset) if actor_id
+          raise Core::Errors::UnauthorizedError.new unless authenticated_organization_id
 
           if authenticated_organization_id == organization_id
             organization = @organization_repository.find_active(organization_id)
