@@ -52,6 +52,7 @@ jobs:
               spec/requests/idempotency/organizations_create_idempotency_spec.cr \
               spec/requests/me/me_spec.cr \
               spec/requests/organizations/organizations_spec.cr \
+              spec/requests/system/operator_access_spec.cr \
               spec/requests/system/system_spec.cr \
               spec/webhooks_spec.cr \
               --error-trace"
