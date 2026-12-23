@@ -22,6 +22,8 @@ Identity, organizations, API keys, RBAC, idempotent writes, an outbox event bus,
 
 Outbound webhooks require public HTTPS destinations on port 443. See [webhook egress protection](docs/guides/webhook-egress.md) for destination rules, local test setup and upgrade requirements.
 
+Platform event diagnostics, dead-letter recovery and global RBAC endpoints require a separate operator credential and are disabled by default. See [operator access](docs/guides/operator-access.md) for configuration and upgrade instructions.
+
 **Prerequisites:** Docker with Compose v2.
 
 ```sh
@@ -120,7 +122,7 @@ Or run the full golden path in one shot:
 - Selected POST endpoints honor `Idempotency-Key` (Redis lock + PostgreSQL fingerprint)
 
 ### Outbound webhooks (pluggable)
-- Org-scoped endpoints, event-type filters (empty = all)
+- Org-scoped endpoints and delivery, event-type filters (empty = all tenant-owned events)
 - HMAC-SHA256 signed payloads (`X-Webhook-Signature: sha256=...`)
 - Delivery ledger; failures retry via outbox, then dead-letter
 

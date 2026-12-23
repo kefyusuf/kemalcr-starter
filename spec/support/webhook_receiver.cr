@@ -34,8 +34,8 @@ module KemalcrStarter
         context.response.print "ok"
       end
 
-      @server = server
       address = server.bind_tcp(host, 0)
+      @server = server
       @port = address.port
       spawn { server.listen }
       @port
