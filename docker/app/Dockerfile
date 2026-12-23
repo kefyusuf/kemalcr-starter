@@ -33,7 +33,7 @@ RUN crystal build --release --no-debug src/migrate.cr -o bin/migrate
 
 FROM alpine:3.20 AS runtime
 
-ARG APP_VERSION=0.1.0
+ARG APP_VERSION=0.2.0
 ARG APP_BUILD_TIME=unknown
 ARG APP_GIT_SHA=unknown
 

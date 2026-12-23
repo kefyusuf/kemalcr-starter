@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Kemal API Foundation
-  version: 0.1.0
+  version: 0.2.0
   description: |
     API-first backend foundation built with Kemal and Crystal.
 tags:
@@ -1234,7 +1234,7 @@ components:
           example: kemalcr_starter
         version:
           type: string
-          example: 0.1.0
+          example: 0.2.0
         build_time:
           type: string
           example: '2026-05-06T11:00:00Z'

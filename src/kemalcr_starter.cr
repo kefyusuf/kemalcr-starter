@@ -79,7 +79,7 @@ require "./modules/organizations/organization_service"
 require "./modules/organizations/organization_routes"
 
 module KemalcrStarter
-  VERSION = "0.1.0"
+  VERSION = "0.2.0"
 
   add_context_storage_type(KemalcrStarter::Core::Http::RequestContext)
 
