@@ -120,6 +120,7 @@ module KemalcrStarter
 
         scenario.dispatch(event)
         dead_letter = scenario.outbox.list_dead_letters.first
+        dead_letter.organization_id.should eq("org_owner")
         scenario.outbox.find(event.event_id).not_nil!.status.should eq("dead_letter")
         scenario.owner.response_status = 200
         scenario.outbox.requeue_dead_letter(dead_letter.id).should be_true
@@ -131,6 +132,29 @@ module KemalcrStarter
         payload = JSON.parse(scenario.owner.requests.last.body)
         scenario.deliveries.find_by_endpoint_event("whk_owner", payload["event_id"].as_s).not_nil!.status.should eq("delivered")
         payload["organization_id"]?.try(&.as_s).should eq("org_owner")
+      ensure
+        scenario.close
+      end
+    end
+
+    it "restores tenant ownership when the original outbox row was purged before requeue" do
+      scenario = WebhookTenancyScenario.new(max_retries: 0)
+      begin
+        scenario.subscribe("whk_owner", "org_owner", [] of String)
+        scenario.subscribe("whk_other", "org_other", [] of String)
+        scenario.owner.response_status = 503
+        event = Modules::Products::ProductCreated.new("prd_purged", "org_owner", "SKU-PURGED", "Purged product")
+
+        scenario.dispatch(event)
+        dead_letter = scenario.outbox.list_dead_letters.first
+        TestDatabase.database.exec("DELETE FROM outbox_events WHERE id = $1", event.event_id)
+        scenario.owner.response_status = 200
+        scenario.outbox.requeue_dead_letter(dead_letter.id).should be_true
+        scenario.outbox.find(event.event_id).not_nil!.organization_id.should eq("org_owner")
+        scenario.publisher.process_now!.should eq(1)
+
+        scenario.other.requests.should be_empty
+        scenario.owner.requests.size.should eq(2)
       ensure
         scenario.close
       end

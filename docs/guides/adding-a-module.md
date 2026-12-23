@@ -79,5 +79,7 @@ end
 
 ## Optional: fan-out
 
+Read [outbox claims and recovery](outbox-claims-and-recovery.md) for worker ownership and replay limits. Handlers must tolerate redelivery.
+
 Register a handler for your events (or `*` for all) via `HandlerRegistry`.
 Webhooks subscribe to `*`, but only tenant-owned events are delivered, and only to endpoints belonging to that organization. An empty endpoint filter selects all events owned by its organization. Global or unscoped events are never broadcast to tenant endpoints. See [webhook isolation and upgrades](../architecture/webhooks.md).
