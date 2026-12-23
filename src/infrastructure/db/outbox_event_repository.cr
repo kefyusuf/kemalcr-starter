@@ -242,7 +242,7 @@ module KemalcrStarter
           result = false
           database.transaction do |txn|
             conn = txn.connection
-            dl = conn.query_one?("SELECT id, original_event_id, event_type, event_data::text, aggregate_type, aggregate_id, correlation_id, causation_id FROM dead_letter_events WHERE id = $1", dead_letter_id) do |rs|
+            dl = conn.query_one?("SELECT id, original_event_id, event_type, event_data::text, aggregate_type, aggregate_id, correlation_id, causation_id FROM dead_letter_events WHERE id = $1 FOR UPDATE", dead_letter_id) do |rs|
               DeadLetterRecord.new(
                 id: rs.read(String),
                 original_event_id: rs.read(String?),
@@ -258,11 +258,18 @@ module KemalcrStarter
               )
             end
 
-            if dl
-              conn.exec "INSERT INTO outbox_events (id, aggregate_type, aggregate_id, event_type, event_data, correlation_id, causation_id) VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7)",
-                dl.id, dl.aggregate_type, dl.aggregate_id, dl.event_type, dl.event_data, dl.correlation_id, dl.causation_id
-              conn.exec "DELETE FROM dead_letter_events WHERE id = $1", dead_letter_id
-              result = true
+            if dl && (original_event_id = dl.original_event_id)
+              # Reuse the original event ID so consumers that already processed it still recognize it.
+              requeued = conn.exec("UPDATE outbox_events SET status = 'pending', attempts = 0, last_error = NULL, locked_at = NULL, updated_at = NOW() WHERE id = $1 AND status = 'dead_letter'", original_event_id).rows_affected
+              if requeued == 0
+                # The original may have been purged; the conflict guard rejects one that is already active.
+                requeued = conn.exec("INSERT INTO outbox_events (id, aggregate_type, aggregate_id, event_type, event_data, correlation_id, causation_id) VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7) ON CONFLICT (id) DO NOTHING",
+                  original_event_id, dl.aggregate_type, dl.aggregate_id, dl.event_type, dl.event_data, dl.correlation_id, dl.causation_id).rows_affected
+              end
+              if requeued == 1
+                conn.exec "DELETE FROM dead_letter_events WHERE id = $1", dead_letter_id
+                result = true
+              end
             end
           end
           result
