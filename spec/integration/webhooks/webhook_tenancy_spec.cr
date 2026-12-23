@@ -194,8 +194,9 @@ module KemalcrStarter
       @endpoints = Infrastructure::DB::WebhookEndpointRepository.new(TestDatabase.database)
       @deliveries = Infrastructure::DB::WebhookDeliveryRepository.new(TestDatabase.database)
       @outbox = Infrastructure::DB::OutboxEventRepository.new(TestDatabase.database)
+      settings = App.settings.copy_with(webhook_allow_test_loopback: true)
       registry = Core::Events::HandlerRegistry.new
-      registry.register("*", Modules::Webhooks::DeliveryHandler.new(Modules::Webhooks::WebhookService.new(App.settings, TestDatabase.database)))
+      registry.register("*", Modules::Webhooks::DeliveryHandler.new(Modules::Webhooks::WebhookService.new(settings, TestDatabase.database)))
       @publisher = Infrastructure::Outbox::OutboxPublisher.new(@outbox, registry, max_retries: max_retries)
     end
 

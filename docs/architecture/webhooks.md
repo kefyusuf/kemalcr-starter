@@ -22,4 +22,4 @@ The down migration removes ownership metadata. Use it only with an application v
 
 Integration specs exercise actual PostgreSQL persistence, publisher reconstruction, local HTTP receivers, filtered/wildcard subscriptions, global and unscoped events, retries and dead-letter requeue across two organizations. Existing HMAC and delivery-status behavior is retained.
 
-This change establishes the tenant routing boundary. Operational endpoint authorization, production SSRF/egress protection, transaction-bound business writes, atomic publisher claims and per-handler idempotency are separate readiness work packages. Do not interpret this fix as completion of all production gates.
+This change establishes the tenant routing boundary. Destination checks are described in [webhook egress protection](../guides/webhook-egress.md), operator routes in [operator access](../guides/operator-access.md) and publisher claims in [outbox claims and recovery](../guides/outbox-claims-and-recovery.md). Transaction-bound business writes and per-handler idempotency are separate readiness work packages. Do not interpret this fix as completion of all production gates.
