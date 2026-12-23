@@ -95,11 +95,9 @@ module KemalcrStarter
             webhook_id = env.params.url["webhook_id"]
             revoked = KemalcrStarter::App.webhook_service.revoke_endpoint(actor_id, organization_id, webhook_id)
 
-            if revoked
-              env.status(200).json({status: "revoked", request_id: KemalcrStarter::App.request_context(env).request_id})
-            else
-              env.status(404).json({status: "not_found", request_id: KemalcrStarter::App.request_context(env).request_id})
-            end
+            raise Core::Errors::NotFoundError.new("Webhook endpoint not found.") unless revoked
+
+            env.status(200).json({status: "revoked", request_id: KemalcrStarter::App.request_context(env).request_id})
           end
         end
 

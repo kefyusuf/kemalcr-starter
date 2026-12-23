@@ -55,7 +55,7 @@ paths:
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '404':
-          description: Dead-letter record was not found.
+          $ref: '#/components/responses/NotFoundError'
   /rbac/permissions:
     get:
       tags: [Platform Operator]
@@ -110,6 +110,8 @@ paths:
           $ref: '#/components/responses/OperatorSuccess'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /health:
     get:
       tags:
@@ -288,6 +290,8 @@ paths:
           $ref: '#/components/responses/ConflictError'
         '429':
           $ref: '#/components/responses/TooManyRequestsError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /v1/auth/logout:
     post:
       tags:
@@ -374,6 +378,9 @@ paths:
       operationId: getOrganizations
       security:
         - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
       responses:
         '200':
           description: Organizations visible to the current actor.
@@ -486,6 +493,8 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
       responses:
         '200':
           description: Memberships visible for the requested organization.
@@ -511,6 +520,8 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
       responses:
         '200':
           description: Pending invitations for the requested organization.
@@ -627,6 +638,8 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
       responses:
         '200':
           description: Active API keys for the requested organization.
@@ -779,8 +792,12 @@ paths:
       responses:
         '200':
           description: Endpoint revoked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletionResponse'
         '404':
-          description: Endpoint not found.
+          $ref: '#/components/responses/NotFoundError'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '403':
@@ -873,12 +890,14 @@ paths:
           required: false
           schema:
             type: integer
+            minimum: 0
             default: 50
         - name: offset
           in: query
           required: false
           schema:
             type: integer
+            minimum: 0
             default: 0
       responses:
         '200':
@@ -891,6 +910,8 @@ paths:
           $ref: '#/components/responses/UnauthorizedError'
         '403':
           $ref: '#/components/responses/ForbiddenError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /v1/organizations/{organization_id}/products/{product_id}:
     get:
       tags:
@@ -918,7 +939,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Product'
         '404':
-          description: Product not found.
+          $ref: '#/components/responses/NotFoundError'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '403':
@@ -955,7 +976,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Product'
         '404':
-          description: Product not found.
+          $ref: '#/components/responses/NotFoundError'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '403':
@@ -983,8 +1004,12 @@ paths:
       responses:
         '200':
           description: Product deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletionResponse'
         '404':
-          description: Product not found.
+          $ref: '#/components/responses/NotFoundError'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '403':
@@ -1056,7 +1081,7 @@ paths:
                   received:
                     type: boolean
         '401':
-          description: Missing or invalid Stripe-Signature.
+          $ref: '#/components/responses/UnauthorizedError'
   /v1/billing/provider:
     get:
       tags:
@@ -1076,6 +1101,18 @@ paths:
           $ref: '#/components/responses/UnauthorizedError'
 components:
   parameters:
+    Page:
+      name: page
+      in: query
+      required: false
+      description: Page number. Invalid values fall back to the first page.
+      schema: {type: integer, minimum: 1, default: 1}
+    PerPage:
+      name: per_page
+      in: query
+      required: false
+      description: Items per page. Values outside the range are clamped.
+      schema: {type: integer, minimum: 1, maximum: 100, default: 20}
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -1122,6 +1159,12 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
+    NotFoundError:
+      description: The requested resource does not exist.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
     ValidationError:
       description: Request validation failed.
       content:
@@ -1157,6 +1200,8 @@ components:
         environment:
           type: string
           example: development
+        request_id:
+          type: string
     ReadyResponse:
       type: object
       required:
@@ -1173,6 +1218,8 @@ components:
           example:
             postgres: configured
             redis: configured
+        request_id:
+          type: string
     VersionResponse:
       type: object
       required:
@@ -1323,15 +1370,32 @@ components:
         status:
           type: string
           example: active
+    Pagination:
+      type: object
+      required: [page, per_page, total, total_pages]
+      properties:
+        page: {type: integer}
+        per_page: {type: integer}
+        total: {type: integer}
+        total_pages: {type: integer}
+    DeletionResponse:
+      type: object
+      required: [status, request_id]
+      properties:
+        status: {type: string}
+        request_id: {type: string}
     MembershipListResponse:
       type: object
       required:
-        - memberships
+        - data
+        - pagination
       properties:
-        memberships:
+        data:
           type: array
           items:
             $ref: '#/components/schemas/OrganizationMembershipDetail'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
     CreateInvitationRequest:
       type: object
       required:
@@ -1381,12 +1445,15 @@ components:
     InvitationListResponse:
       type: object
       required:
-        - invitations
+        - data
+        - pagination
       properties:
-        invitations:
+        data:
           type: array
           items:
             $ref: '#/components/schemas/OrganizationInvitationDetail'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
     CreateApiKeyRequest:
       type: object
       required:
@@ -1399,7 +1466,6 @@ components:
       type: object
       required:
         - id
-        - organization_id
         - name
         - key_prefix
         - created_at
@@ -1407,9 +1473,6 @@ components:
         id:
           type: string
           example: key_01jtxexample
-        organization_id:
-          type: string
-          example: org_01jtxexample
         name:
           type: string
           example: deploy-bot
@@ -1417,17 +1480,14 @@ components:
           type: string
           example: kma_a1b2c3d4
         last_used_at:
-          type: string
+          type: [string, 'null']
           format: date-time
-          nullable: true
         expires_at:
-          type: string
+          type: [string, 'null']
           format: date-time
-          nullable: true
         revoked_at:
-          type: string
+          type: [string, 'null']
           format: date-time
-          nullable: true
         created_at:
           type: string
           format: date-time
@@ -1444,21 +1504,27 @@ components:
     ApiKeyListResponse:
       type: object
       required:
-        - api_keys
+        - data
+        - pagination
       properties:
-        api_keys:
+        data:
           type: array
           items:
             $ref: '#/components/schemas/ApiKeySummary'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
     OrganizationListResponse:
       type: object
       required:
-        - organizations
+        - data
+        - pagination
       properties:
-        organizations:
+        data:
           type: array
           items:
             $ref: '#/components/schemas/OrganizationSummary'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
     MeResponse:
       type: object
       required:
@@ -1467,9 +1533,13 @@ components:
         user:
           $ref: '#/components/schemas/UserSummary'
         active_organization:
-          $ref: '#/components/schemas/OrganizationSummary'
+          oneOf:
+            - $ref: '#/components/schemas/OrganizationSummary'
+            - type: 'null'
         membership:
-          $ref: '#/components/schemas/MembershipSummary'
+          oneOf:
+            - $ref: '#/components/schemas/MembershipSummary'
+            - type: 'null'
     ActiveOrganizationRequest:
       type: object
       required:
@@ -1581,8 +1651,7 @@ components:
           format: uri
           description: Public HTTPS destination on port 443, without credentials or fragments. Every delivery validates resolved IPv4/IPv6 addresses; unsafe or unavailable DNS answers fail delivery. Local loopback HTTP is available only with explicit test configuration.
         description:
-          type: string
-          nullable: true
+          type: [string, 'null']
         event_types:
           type: array
           items:
@@ -1604,8 +1673,7 @@ components:
           type: string
           format: uri
         description:
-          type: string
-          nullable: true
+          type: [string, 'null']
         event_types:
           type: array
           items:
@@ -1659,15 +1727,12 @@ components:
         attempt_count:
           type: integer
         response_status:
-          type: integer
-          nullable: true
+          type: [integer, 'null']
         last_error:
-          type: string
-          nullable: true
+          type: [string, 'null']
         delivered_at:
-          type: string
+          type: [string, 'null']
           format: date-time
-          nullable: true
         created_at:
           type: string
           format: date-time
@@ -1697,8 +1762,7 @@ components:
         name:
           type: string
         description:
-          type: string
-          nullable: true
+          type: [string, 'null']
         price_cents:
           type: integer
           minimum: 0
@@ -1711,8 +1775,7 @@ components:
         name:
           type: string
         description:
-          type: string
-          nullable: true
+          type: [string, 'null']
         price_cents:
           type: integer
           minimum: 0
@@ -1739,8 +1802,7 @@ components:
         name:
           type: string
         description:
-          type: string
-          nullable: true
+          type: [string, 'null']
         price_cents:
           type: integer
         currency:

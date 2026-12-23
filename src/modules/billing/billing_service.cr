@@ -19,6 +19,8 @@ module KemalcrStarter
                             success_url : String, cancel_url : String) : Infrastructure::Billing::CheckoutSession
           @rbac_service.authorize!(actor_id, organization_id, Core::Rbac::Permission::OrganizationUpdate)
           raise Core::Errors::ValidationError.new("price_id is required.") if price_id.strip.empty?
+          raise Core::Errors::ValidationError.new("success_url must be an HTTP or HTTPS URL.") unless http_url?(success_url)
+          raise Core::Errors::ValidationError.new("cancel_url must be an HTTP or HTTPS URL.") unless http_url?(cancel_url)
 
           org = @organization_repository.find(organization_id)
           org_name = org.try(&.name) || organization_id
@@ -66,6 +68,13 @@ module KemalcrStarter
           end
 
           "ok"
+        end
+
+        private def http_url?(value : String) : Bool
+          uri = URI.parse(value)
+          {"http", "https"}.includes?(uri.scheme) && !uri.host.to_s.empty?
+        rescue URI::Error
+          false
         end
 
         private def publish_event(event : Core::Events::DomainEvent) : Nil

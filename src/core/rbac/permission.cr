@@ -44,7 +44,7 @@ module KemalcrStarter
           when "webhook:manage"                 then WebhookManage
           when "product:manage"                 then ProductManage
           when "product:list"                   then ProductList
-          else                                       raise "Unknown permission: #{value}"
+          else                                       raise ArgumentError.new("Unknown permission: #{value}")
           end
         end
       end

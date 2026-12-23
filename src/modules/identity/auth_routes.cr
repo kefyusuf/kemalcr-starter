@@ -141,7 +141,7 @@ module KemalcrStarter
 
         private def validate_register_request!(request : RegisterRequest) : Nil
           raise Core::Errors::ValidationError.new if request.name.strip.empty?
-          raise Core::Errors::ValidationError.new if request.email.strip.empty?
+          raise Core::Errors::ValidationError.new("Email address is invalid.") unless request.email.strip.matches?(/\A[^@\s]+@[^@\s]+\z/)
         end
 
         private def validate_login_request!(request : LoginRequest) : Nil

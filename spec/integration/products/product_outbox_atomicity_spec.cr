@@ -52,7 +52,7 @@ describe "Product mutation and outbox atomicity" do
     original = seed_atomic_product
     reject_product_events!
     expect_raises(::PQ::PQError, /spec_reject_product_events/) do
-      atomic_product_service.update_product("usr_atomic", "org_atomic", original.id, "Changed", "Changed description", 200, "inactive")
+      atomic_product_service.update_product("usr_atomic", "org_atomic", original.id, "Changed", "Changed description", 200, "archived")
     end
     stored = KemalcrStarter::Infrastructure::DB::ProductRepository.new(TestDatabase.database).find(original.id).not_nil!
     stored.name.should eq "Original"

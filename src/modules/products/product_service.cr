@@ -19,6 +19,8 @@ module KemalcrStarter
       end
 
       class ProductService
+        STATUSES = {"active", "archived"}
+
         def initialize(@settings : Core::Config::Settings, @database : ::DB::Database,
                        @event_repository : Infrastructure::DB::OutboxEventRepository? = nil)
           @event_repository ||= Infrastructure::DB::OutboxEventRepository.new(@database)
@@ -75,6 +77,10 @@ module KemalcrStarter
         def update_product(actor_id : String, organization_id : String, product_id : String,
                            name : String?, description : String?, price_cents : Int32?, status : String?) : ProductView?
           @rbac_service.authorize!(actor_id, organization_id, Core::Rbac::Permission::ProductManage)
+          raise Core::Errors::ValidationError.new("Name is required.") if name && name.strip.empty?
+          raise Core::Errors::ValidationError.new("Price must be >= 0.") if price_cents && price_cents < 0
+          raise Core::Errors::ValidationError.new("Status must be active or archived.") if status && !STATUSES.includes?(status)
+
           updated = @database.transaction do |txn|
             repository = Infrastructure::DB::ProductRepository.new(txn.connection)
             existing = repository.find(product_id)

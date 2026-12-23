@@ -53,8 +53,8 @@ module KemalcrStarter
 
             organization_id = env.params.url["organization_id"]
             status = env.params.query["status"]?
-            limit = (env.params.query["limit"]? || "50").to_i
-            offset = (env.params.query["offset"]? || "0").to_i
+            limit = non_negative_param(env, "limit", 50)
+            offset = non_negative_param(env, "offset", 0)
             products = KemalcrStarter::App.product_service.list_products(actor_id, organization_id, status, limit, offset)
 
             env.response.status_code = 200
@@ -74,11 +74,9 @@ module KemalcrStarter
             product_id = env.params.url["product_id"]
             product = KemalcrStarter::App.product_service.get_product(actor_id, organization_id, product_id)
 
-            if product
-              env.status(200).json(product)
-            else
-              env.status(404).json({status: "not_found", request_id: KemalcrStarter::App.request_context(env).request_id})
-            end
+            raise Core::Errors::NotFoundError.new("Product not found.") unless product
+
+            env.status(200).json(product)
           end
 
           patch "/v1/organizations/:organization_id/products/:product_id" do |env|
@@ -98,11 +96,9 @@ module KemalcrStarter
               request.status
             )
 
-            if product
-              env.status(200).json(product)
-            else
-              env.status(404).json({status: "not_found", request_id: KemalcrStarter::App.request_context(env).request_id})
-            end
+            raise Core::Errors::NotFoundError.new("Product not found.") unless product
+
+            env.status(200).json(product)
           end
 
           delete "/v1/organizations/:organization_id/products/:product_id" do |env|
@@ -113,12 +109,19 @@ module KemalcrStarter
             product_id = env.params.url["product_id"]
             deleted = KemalcrStarter::App.product_service.delete_product(actor_id, organization_id, product_id)
 
-            if deleted
-              env.status(200).json({status: "deleted", request_id: KemalcrStarter::App.request_context(env).request_id})
-            else
-              env.status(404).json({status: "not_found", request_id: KemalcrStarter::App.request_context(env).request_id})
-            end
+            raise Core::Errors::NotFoundError.new("Product not found.") unless deleted
+
+            env.status(200).json({status: "deleted", request_id: KemalcrStarter::App.request_context(env).request_id})
           end
+        end
+
+        private def non_negative_param(env : HTTP::Server::Context, name : String, default : Int32) : Int32
+          value = env.params.query[name]?
+          return default unless value
+
+          number = value.to_i?
+          raise Core::Errors::ValidationError.new("#{name} must be a non-negative integer.") if number.nil? || number < 0
+          number
         end
 
         private def read_request_body(env : HTTP::Server::Context) : String

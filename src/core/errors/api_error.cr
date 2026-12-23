@@ -23,6 +23,12 @@ module KemalcrStarter
         end
       end
 
+      class NotFoundError < ApiError
+        def initialize(message : String = "Resource not found.", details : Hash(String, String) = Hash(String, String).new)
+          super("NOT_FOUND", message, 404, details)
+        end
+      end
+
       class ValidationError < ApiError
         def initialize(message : String = "Request validation failed.", details : Hash(String, String) = Hash(String, String).new)
           super("VALIDATION_ERROR", message, 422, details)

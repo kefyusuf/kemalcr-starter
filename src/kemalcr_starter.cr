@@ -433,11 +433,9 @@ module KemalcrStarter
           Infrastructure::DB::ConnectionManager.client(settings.database_url)
         )
         id = env.params.url["id"]
-        if repo.requeue_dead_letter(id)
-          env.status(200).json({status: "requeued", request_id: request_context(env).request_id})
-        else
-          env.status(404).json({status: "not_found", request_id: request_context(env).request_id})
-        end
+        raise Core::Errors::NotFoundError.new("Dead letter not found.") unless repo.requeue_dead_letter(id)
+
+        env.status(200).json({status: "requeued", request_id: request_context(env).request_id})
       end
 
       get "/rbac/permissions" do |env|
@@ -476,8 +474,7 @@ module KemalcrStarter
         begin
           permission = Core::Rbac::Permission.from_s(perm_name)
         rescue ArgumentError
-          env.status(422).json({status: "invalid_permission", request_id: request_context(env).request_id})
-          next
+          raise Core::Errors::ValidationError.new("Unknown permission.")
         end
 
         repo = Infrastructure::DB::RbacRepository.new(
