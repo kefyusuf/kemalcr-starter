@@ -32,7 +32,7 @@ module KemalcrStarter
           @api_key_repository.count_active_for_organization(organization_id)
         end
 
-        def create_for_actor(actor_id : String, organization_id : String, name : String)
+        def create_for_actor(actor_id : String, organization_id : String, name : String, connection : ::DB::Connection? = nil)
           membership = @membership_repository.find_active_for_user_and_organization(actor_id, organization_id)
           raise Core::Errors::ForbiddenError.new("The authenticated actor cannot create API keys for this organization.") unless membership
           @rbac_service.not_nil!.authorize!(actor_id, organization_id, Core::Rbac::Permission::ApiKeyCreate, role: membership.not_nil!.role)
@@ -41,8 +41,8 @@ module KemalcrStarter
           raise Core::Errors::ValidationError.new if normalized_name.empty?
 
           secret = @secret_hasher.generate_secret
-          created = @database.transaction do |txn|
-            repository = Infrastructure::DB::ApiKeyRepository.new(txn.connection)
+          created = Infrastructure::DB::UnitOfWork.run(@database, connection) do |conn|
+            repository = Infrastructure::DB::ApiKeyRepository.new(conn)
             key = repository.create(
               generate_id("key"),
               organization_id,
@@ -50,9 +50,9 @@ module KemalcrStarter
               @secret_hasher.prefix(secret),
               @secret_hasher.hash(secret)
             )
-            publish_event(ApiKeyCreated.new(key.id, organization_id, normalized_name), txn.connection)
+            publish_event(ApiKeyCreated.new(key.id, organization_id, normalized_name), conn)
             key
-          end.not_nil!
+          end
           serialize_created_api_key(created, secret)
         end
 

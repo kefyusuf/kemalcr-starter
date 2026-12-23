@@ -46,7 +46,7 @@ module KemalcrStarter
           raise Core::Errors::ForbiddenError.new("The authenticated actor cannot access this organization.")
         end
 
-        def create_for_actor(actor_id : String, slug : String, name : String)
+        def create_for_actor(actor_id : String, slug : String, name : String, connection : ::DB::Connection? = nil)
           normalized_slug = normalize_slug(slug)
           normalized_name = name.strip
           raise Core::Errors::ValidationError.new if normalized_slug.empty? || normalized_name.empty?
@@ -54,16 +54,15 @@ module KemalcrStarter
           organization_id = generate_id("org")
           membership_id = generate_id("mem")
 
-          organization = @database.transaction do |txn|
-            connection = txn.connection
-            organization_repository = Infrastructure::DB::OrganizationRepository.new(connection)
-            membership_repository = Infrastructure::DB::OrganizationMembershipRepository.new(connection)
+          organization = Infrastructure::DB::UnitOfWork.run(@database, connection) do |conn|
+            organization_repository = Infrastructure::DB::OrganizationRepository.new(conn)
+            membership_repository = Infrastructure::DB::OrganizationMembershipRepository.new(conn)
 
             created = organization_repository.create(organization_id, normalized_slug, normalized_name, actor_id)
             membership_repository.create(membership_id, organization_id, actor_id, "owner", joined_at: Time.utc)
-            publish_event(OrganizationCreated.new(organization_id, normalized_name, actor_id), connection)
+            publish_event(OrganizationCreated.new(organization_id, normalized_name, actor_id), conn)
             created
-          end.not_nil!
+          end
 
           serialize_organization(organization)
         rescue ex : ::PQ::PQError
@@ -143,7 +142,7 @@ module KemalcrStarter
           @membership_repository.count_pending_for_organization(organization_id)
         end
 
-        def invite_user_for_actor(actor_id : String, organization_id : String, email : String, role : String)
+        def invite_user_for_actor(actor_id : String, organization_id : String, email : String, role : String, connection : ::DB::Connection? = nil)
           membership = @membership_repository.find_active_for_user_and_organization(actor_id, organization_id)
           raise Core::Errors::ForbiddenError.new("The authenticated actor cannot invite users to this organization.") unless membership
           @rbac_service.not_nil!.authorize!(actor_id, organization_id, Core::Rbac::Permission::OrganizationInvite, role: membership.not_nil!.role)
@@ -159,8 +158,8 @@ module KemalcrStarter
           invitee = @user_repository.find_credentials_by_email(normalized_email)
           raise Core::Errors::ValidationError.new("Invitee must exist and be active.") unless invitee && invitee.not_nil!.status == "active"
 
-          created = @database.transaction do |txn|
-            repository = Infrastructure::DB::OrganizationMembershipRepository.new(txn.connection)
+          created = Infrastructure::DB::UnitOfWork.run(@database, connection) do |conn|
+            repository = Infrastructure::DB::OrganizationMembershipRepository.new(conn)
             invitation = repository.create(
               generate_id("mem"),
               organization_id,
@@ -169,9 +168,9 @@ module KemalcrStarter
               status: "pending",
               invited_by_user_id: actor_id
             )
-            publish_event(MembershipInvited.new(invitation.id, organization_id, normalized_email, normalized_role), txn.connection)
+            publish_event(MembershipInvited.new(invitation.id, organization_id, normalized_email, normalized_role), conn)
             invitation
-          end.not_nil!
+          end
           serialize_invitation(created)
         rescue ex : ::PQ::PQError
           raise ex unless Infrastructure::DB::UniqueViolation.on?(ex, "organization_memberships_organization_id_user_id_key")

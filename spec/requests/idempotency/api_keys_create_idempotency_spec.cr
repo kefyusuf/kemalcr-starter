@@ -44,7 +44,7 @@ end
 
 private def api_key_idempotency_fingerprint(actor_id : String, request_body : String) : String
   normalized_body = JSON.parse(request_body).to_json
-  Digest::SHA256.hexdigest(["POST", "/v1/organizations/:organization_id/api-keys", actor_id, normalized_body].join(":"))
+  Digest::SHA256.hexdigest(["POST", "/v1/organizations/:organization_id/api-keys", actor_id, "org_api_001", normalized_body].join(":"))
 end
 
 describe "API key create idempotency" do

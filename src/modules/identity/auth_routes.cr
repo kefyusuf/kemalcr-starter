@@ -95,8 +95,8 @@ module KemalcrStarter
               "/v1/auth/refresh",
               actor_id,
               raw_body
-            ) do
-              response = KemalcrStarter::App.auth_service.refresh(request.refresh_token, user_agent(env), ip_address(env))
+            ) do |connection|
+              response = KemalcrStarter::App.auth_service.refresh(request.refresh_token, user_agent(env), ip_address(env), connection)
               Core::Idempotency::Response.new(status_code: 200, body: response.to_json)
             end
 

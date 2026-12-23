@@ -22,7 +22,7 @@ Status terms: **integrated** means merged to `master` with passing regression sp
 | REL-01 transactional events | Integrated | [#5](https://github.com/kefyusuf/kemalcr-starter/pull/5), [#6](https://github.com/kefyusuf/kemalcr-starter/pull/6), [#7](https://github.com/kefyusuf/kemalcr-starter/pull/7) | Session refresh and organization switching emit no event. Billing webhooks only record an event; provider deduplication is in R6 |
 | REL-02 atomic claims | Partial | [#8](https://github.com/kefyusuf/kemalcr-starter/pull/8), [claims and recovery](outbox-claims-and-recovery.md) | No lease renewal: a slow handler or batch can outlive the 30-second lease and be redelivered |
 | REL-03 replay-safe consumers | Partial | [#9](https://github.com/kefyusuf/kemalcr-starter/pull/9), [#13](https://github.com/kefyusuf/kemalcr-starter/pull/13), [consumer replay](consumer-replay.md) | Audit effects only; the invitation email log and webhook HTTP calls can repeat |
-| REL-04 crash-safe idempotency | Open | None | Tracked in [issue #11](https://github.com/kefyusuf/kemalcr-starter/issues/11) |
+| REL-04 crash-safe idempotency | Integrated | [Issue #11](https://github.com/kefyusuf/kemalcr-starter/issues/11), [idempotency](../architecture/idempotency.md) | None in the starter |
 | REL-05 shutdown | Partial | [Integration gate](integration-gate.md) | SIGTERM exits cleanly and abandoned events are recovered after restart, but there is no in-flight drain |
 | REL-06 correlation and attribution | Partial | [#2](https://github.com/kefyusuf/kemalcr-starter/pull/2) | Tenant attribution is persisted; producers do not pass a request correlation ID yet |
 
@@ -55,7 +55,7 @@ The priorities below are project-specific engineering judgments based on those s
 | Tenancy and RBAC | Organization context, memberships, service guards, tenant-owned events and a separate operator credential | Consistent role-policy semantics |
 | API keys | Hashing, expiry checks, revocation and organization reads | Documented machine permissions, key lifecycle and quotas |
 | Events | Transactional producers, atomic claims, retries, dead letters and replay-safe audit writes | Lease renewal or a documented bound, replay safety for other effects, request correlation and tested shutdown |
-| Idempotency | Redis locks and durable response records | Crash/lease recovery, atomic outcome recording and retention |
+| Idempotency | Outcome recorded in the business transaction, owned locks, encrypted responses and 24-hour retention | None planned |
 | Webhooks | HMAC, timeouts, a delivery ledger, tenant isolation and destination checks | Replay guidance for receivers and delivery-failure isolation |
 | Billing | Checkout adapter and signature verification | Provider mappings, deduplication, idempotency, reconciliation and entitlement state before paid use |
 | Contracts and CI | OpenAPI, request/repository/integration specs and image smoke | Full-suite discovery, semantic contract validation and migrated-runtime readiness smoke |
@@ -100,7 +100,7 @@ Exit: two-organization tests prove that one tenant's events cannot reach another
 
 ### R2 — State and event reliability
 
-Status: in progress. REL-01 is integrated; REL-02, REL-03, REL-05 and REL-06 are partial; REL-04 is open.
+Status: in progress. REL-01 and REL-04 are integrated; REL-02, REL-03, REL-05 and REL-06 are partial.
 
 - **REL-01:** Put every promised domain event and its business mutation in the same PostgreSQL transaction; verify all service wiring, including API-key events.
 - **REL-02:** Claim pending events atomically. Define lease/reclaim behavior for concurrency, slow receivers and process failure before supporting multiple publishers.
@@ -169,7 +169,7 @@ For each code behavior change: create a focused branch, write the regression/spe
 
 The next work packages, in order:
 
-1. **REL-04** ([issue #11](https://github.com/kefyusuf/kemalcr-starter/issues/11)): define and test recovery for idempotent requests interrupted between the business commit and the recorded response.
-2. The remaining parts of REL-02, REL-03, REL-05 and REL-06.
+1. The remaining parts of REL-02, REL-03, REL-05 and REL-06.
+2. The open checks in [issue #10](https://github.com/kefyusuf/kemalcr-starter/issues/10).
 
 Finish R2 before scaling to multiple publishers or claiming reliable end-to-end events, then start R3.

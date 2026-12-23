@@ -23,11 +23,13 @@ require "./core/rbac/rbac"
 require "./infrastructure/crypto/password_hasher"
 require "./infrastructure/crypto/api_key_secret_hasher"
 require "./infrastructure/crypto/token_fingerprint"
+require "./infrastructure/crypto/response_cipher"
 require "./infrastructure/db/connection_manager"
 require "./infrastructure/db/migrator"
 require "./infrastructure/db/repository"
 require "./infrastructure/db/rbac_repository"
 require "./infrastructure/db/unique_violation"
+require "./infrastructure/db/unit_of_work"
 require "./infrastructure/db/api_key_repository"
 require "./infrastructure/db/idempotency_key_repository"
 require "./infrastructure/db/organization_membership_repository"
@@ -525,6 +527,7 @@ module KemalcrStarter
       draw_routes
       # Specs run in an at_exit hook, after the log dispatcher is closed, and drive the publisher themselves.
       outbox_publisher.start unless settings.environment == "test"
+      idempotency_service.start_cleanup unless settings.environment == "test"
     end
   end
 end

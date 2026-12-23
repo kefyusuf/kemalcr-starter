@@ -1080,7 +1080,7 @@ components:
       name: Idempotency-Key
       in: header
       required: false
-      description: Client-provided key for safe replay on selected write operations.
+      description: Client-provided key for safe replay on selected write operations. A completed response is replayed for 24 hours.
       schema:
         type: string
         minLength: 8
