@@ -34,6 +34,7 @@ jobs:
           docker compose run --rm \
             -e KEMAL_ENV=test \
             app sh -lc "crystal run src/migrate.cr -- reset && crystal spec \
+              spec/core/events/handler_registry_spec.cr \
               spec/infrastructure/db/organization_membership_repository_spec.cr \
               spec/infrastructure/db/organization_repository_spec.cr \
               spec/infrastructure/db/outbox_event_repository_spec.cr \
@@ -42,6 +43,7 @@ jobs:
               spec/integration/api_keys/api_key_auth_spec.cr \
               spec/integration/auth/identity_api_key_outbox_atomicity_spec.cr \
               spec/integration/auth/refresh_rotation_spec.cr \
+              spec/integration/events/consumer_replay_spec.cr \
               spec/integration/organizations/organization_outbox_atomicity_spec.cr \
               spec/integration/outbox/atomic_claim_spec.cr \
               spec/integration/outbox/dead_letter_requeue_spec.cr \

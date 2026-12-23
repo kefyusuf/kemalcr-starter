@@ -83,6 +83,8 @@ end
 
 ## Optional: fan-out
 
+Use [durable database consumer replay](consumer-replay.md) for transaction-bound effects and stable consumer identities. External delivery needs its own replay policy.
+
 Read [outbox claims and recovery](outbox-claims-and-recovery.md) for worker ownership and replay limits. Handlers must tolerate redelivery.
 
 Register a handler for your events (or `*` for all) via `HandlerRegistry`.
