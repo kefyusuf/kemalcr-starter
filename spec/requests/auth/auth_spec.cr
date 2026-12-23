@@ -20,7 +20,8 @@ private class RejectingAuthThrottle < KemalcrStarter::Modules::Identity::AuthThr
   end
 end
 
-private def install_redis_auth_throttle(login_limit : Int32, refresh_limit : Int32, window_seconds : Int32 = 60) : Nil
+# Counters restart at fixed window boundaries. A long window keeps a spec from crossing one between requests.
+private def install_redis_auth_throttle(login_limit : Int32, refresh_limit : Int32, window_seconds : Int32 = 1_000_000_000) : Nil
   KemalcrStarter::App.install_auth_throttle(
     KemalcrStarter::Modules::Identity::RedisAuthThrottle.new(
       redis_url: KemalcrStarter::App.settings.redis_url,
